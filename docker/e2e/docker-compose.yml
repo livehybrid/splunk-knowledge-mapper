@@ -2,7 +2,7 @@
 # app the CI package job built, so the container sees what a release ships.
 services:
   splunk:
-    image: splunk/splunk:${SPLUNK_IMAGE_TAG:-10.4.0}
+    image: splunk/splunk:${SPLUNK_IMAGE_TAG:-10.4}
     container_name: knowledge_mapper_e2e_splunk
     environment:
       SPLUNK_START_ARGS: --accept-license
