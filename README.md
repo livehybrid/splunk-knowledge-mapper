@@ -50,7 +50,7 @@ Follow these steps if you want to modify the source code.
 
 #### Prerequisites
 
-*   Splunk Enterprise 8.x or higher
+*   Splunk Enterprise 10.4 or later (CI tests 10.4 and the newest 10.6)
 *   Node.js (v16 or higher)
 *   Yarn (v1.x)
 
