@@ -79,6 +79,34 @@ class Splunk:
                 rows.append(obj["result"])
         return st, rows, messages
 
+    def dispatch(self, spl, app=APP, owner=None, earliest="-24h"):
+        """POST search/jobs in the user's namespace for the app, as @splunk/search-job does
+        for the app's pages. (status, sid or None, body)."""
+        owner = owner or self.user
+        st, body = self.request("POST", f"/servicesNS/{owner}/{app}/search/jobs", params={"output_mode": "json"},
+                                data={"search": spl, "earliest_time": earliest, "latest_time": "now"})
+        sid = None
+        if st in (200, 201):
+            try:
+                sid = json.loads(body).get("sid")
+            except ValueError:
+                pass
+        return st, sid, body
+
+    def job_results(self, sid, app=APP, owner=None, timeout=180):
+        """Wait for a job to finish and return its rows (and its messages)."""
+        owner = owner or self.user
+        base = f"/servicesNS/{owner}/{app}/search/jobs/{sid}"
+        deadline = time.time() + timeout
+        while True:
+            content = self.get_json(base)["entry"][0]["content"]
+            if content.get("isDone") or content.get("isFailed"):
+                break
+            assert time.time() < deadline, f"job {sid} did not finish: {content.get('dispatchState')}"
+            time.sleep(1)
+        data = self.get_json(base + "/results")
+        return data.get("results", []), content.get("messages") or {}
+
 
 def docker_exec(container, script, user="root", timeout=600, stdin=None):
     """(returncode, stdout+stderr) of a shell script in the container."""

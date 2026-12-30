@@ -232,6 +232,8 @@ def upgrade():
     release = _release_tarball(work)
     new = _new_tarball()
     out = {"release_version": _version(release), "new_version": _version(new),
+           "new_bundles": b"".join(_tar_member(new, f"appserver/static/pages/{p}.js")
+                                   for p in ("start", "finder")).decode("utf-8", "replace"),
            "new_start_js_sha": hashlib.sha256(_tar_member(new, "appserver/static/pages/start.js")).hexdigest()}
     st, _ = splunk.request("GET", f"/services/apps/local/{APP}")
     assert st == 404, f"{APP} is already installed ({st}): this test needs a Splunk without it"
@@ -242,7 +244,7 @@ def upgrade():
     out["installed_new"] = install(splunk, new, update=True)
     out["after"] = _observe(splunk)
     out["start_js_sha"] = _app_sha256("appserver/static/pages/start.js")
-    print(json.dumps({k: v for k, v in out.items() if k not in ("before", "after")}, indent=1))
+    print(json.dumps({k: v for k, v in out.items() if k not in ("before", "after", "new_bundles")}, indent=1))
     print("before:", json.dumps(out["before"], indent=1))
     print("after:", json.dumps(out["after"], indent=1))
     return out
@@ -315,6 +317,22 @@ def test_macro_sharing_survived(upgrade):
         _diag(upgrade, "after")
 
 
+def test_the_new_build_still_calls_the_customised_macros(upgrade):
+    # The customisation only matters if this build's pages still call those macros by
+    # those names: a build that renamed one would ignore the admin's edit and fall back
+    # to its own default without any check above noticing. Read from the shipped bundles.
+    for name in ("`get_unique_entities`", "`get_relationships_for_nodes(node_filter="):
+        assert name in upgrade["new_bundles"], f"this build's pages no longer call {name}"
+
+
+# REAL FAULT (README.md "Customizing Data", step 2): the README tells admins to put their
+# own entities.csv and relationships.csv over the shipped ones in the app's lookups/
+# directory. Splunk's installer (update=true) writes the package's lookups/ over them, so
+# an upgrade silently puts the sample data back. Uploaded lookups under their own names,
+# with the lookup definitions repointed (tested above), do survive.
+@pytest.mark.xfail(strict=True, reason=(
+    "REAL FAULT: the README's route (replace lookups/entities.csv in place) is overwritten "
+    "by the shipped sample file on every upgrade"))
 def test_readme_route_replaced_shipped_lookup_survives(upgrade):
     # README "Customizing Data": put your own entities.csv in the app's lookups directory.
     want = hashlib.sha256(README_ENTITIES_CSV.encode()).hexdigest()
