@@ -81,8 +81,11 @@ def _disk(rel):
     return out
 
 
-def _user_dir(user):
-    rc, out = docker_exec(CONTAINER, f"find /opt/splunk/etc/users/{user}/{APP} -type f 2>/dev/null || true")
+def _user_objects(user):
+    """Files a caller left in their own namespace for the app, apart from what every
+    search writes there (history/, and the metadata/local.meta that goes with it)."""
+    rc, out = docker_exec(CONTAINER, f"cd /opt/splunk/etc/users/{user}/{APP} 2>/dev/null && "
+                          "find . -type f ! -path './history/*' ! -path './metadata/*' || true")
     return sorted(out.split())
 
 
@@ -200,7 +203,8 @@ def test_a_caller_without_search_cannot_dispatch_and_leaves_no_job(callers, admi
 def _writes():
     macro = "get_relationships_for_nodes(1)"
     return [
-        ("edit macro", "POST", f"{NS}/admin/macros/{macro}", {"definition": "| makeresults | eval hijacked=1"}),
+        ("edit macro", "POST", f"{NS}/admin/macros/{macro}",
+         {"definition": "makeresults | eval hijacked=1", "args": "node_filter"}),
         ("delete macro", "DELETE", f"{NS}/admin/macros/get_unique_entities", None),
         ("repoint lookup definition", "POST", f"{NS}/data/transforms/lookups/entities_lookup",
          {"filename": "relationships.csv"}),
@@ -279,5 +283,27 @@ def test_a_non_admin_cannot_change_the_apps_objects(callers, admin, hijack_file,
     assert after["relationships_sha"] == shipped["relationships_sha"], diag
     assert {k: v[1] for k, v in after["macros"].items()} == shipped["macro_defs"], diag
     assert after["entities_lookup"] == "entities.csv", diag
-    assert _user_dir(name) == [] or all("history" in f for f in _user_dir(name)), \
-        f"files under the caller's user dir for the app: {_user_dir(name)}" + diag
+    assert _user_objects(name) == [], f"left in the caller's namespace: {_user_objects(name)}" + diag
+
+
+@pytest.fixture(autouse=True)
+def _put_the_shipped_objects_back(request, admin):
+    """After each write test, as admin: the shipped lookups, definition and macros back,
+    so one accepted write cannot turn every later test red (each red is one write)."""
+    yield
+    if "label" not in request.fixturenames:
+        return
+    for name in ("entities.csv", "relationships.csv"):
+        rc, out = docker_exec(CONTAINER, f"cat > '{APP_DIR}/lookups/{name}' && chown splunk:splunk "
+                              f"'{APP_DIR}/lookups/{name}'", stdin=_shipped(name))
+        assert rc == 0, out
+    now = _state(admin)
+    if now["entities_lookup"] != "entities.csv":
+        admin.request("POST", f"{NS}/data/transforms/lookups/entities_lookup", data={"filename": "entities.csv"})
+    for macro, definition in _shipped_macros().items():
+        if now["macros"].get(macro, (None, None))[1] == definition:
+            continue
+        data = {"definition": definition}
+        if macro.endswith("(1)"):
+            data["args"] = "node_filter"
+        admin.request("POST", f"{NS}/admin/macros/{macro}", data=data)
