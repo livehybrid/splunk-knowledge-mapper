@@ -9,3 +9,5 @@ yarn-error.log
 licenses.json
 functional-temp
 splunktional-temp
+__pycache__/
+*.pyc
