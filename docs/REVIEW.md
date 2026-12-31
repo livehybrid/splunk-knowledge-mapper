@@ -12,7 +12,7 @@ The application provides a fully functional and seamless user experience that ex
 
 *   **Modern UI:** It features a polished and intuitive interface built on Splunk's own `@splunk/react-ui` framework, fulfilling the "ReactJS UI" stretch goal. The UI allows for seamless searching, graph exploration, and drilling down into entity and relationship details.
 *   **Out-of-the-Box Demo:** The app ships with a rich, pre-packaged dataset (via Splunk lookups) that allows judges and new users to experience the full power of the visualization and exploration capabilities immediately after installation, with no data configuration required.
-*   **Designed for Extensibility:** The backend is built on a simple and powerful Splunk macro (`get_knowledge_graph`). This modular design allows end-users to easily adapt the application to their own environment by updating a single search macro to point to their own data sources (e.g., CIM data models), without needing to modify any of the UI code.
+*   **Designed for Extensibility:** The backend is built on a few Splunk search macros (`get_unique_entities` and `knowledge_graph_join`) over two lookup definitions. Admins point those at their own data (uploaded lookups or CIM data models) without changing any UI code; see `docs/USER_GUIDE.md`.
 
 ### Innovation
 

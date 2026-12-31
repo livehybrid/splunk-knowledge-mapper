@@ -325,7 +325,7 @@ def test_the_new_build_still_calls_the_customised_macros(upgrade):
         assert name in upgrade["new_bundles"], f"this build's pages no longer call {name}"
 
 
-# REAL FAULT (README.md "Customizing Data", step 2): the README tells admins to put their
+# REAL FAULT (Splunk, documented): the README used to tell admins to put their
 # own entities.csv and relationships.csv over the shipped ones in the app's lookups/
 # directory. Splunk's installer (update=true) writes the package's lookups/ over them, so
 # an upgrade silently puts the sample data back. Uploaded lookups under their own names,
