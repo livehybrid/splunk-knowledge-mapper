@@ -82,12 +82,26 @@ Follow these steps if you want to modify the source code.
 
 ## Customizing Data
 
-By default, the app uses `entities.csv` and `relationships.csv`. You can replace these with your own data.
+By default, the app shows the sample data in its own `entities.csv` and `relationships.csv`. Only admins can change the app's lookups, lookup definitions and macros (`metadata/default.meta`); every user can read them.
 
-1.  **Prepare Your Data:** Ensure your lookup files match the format described in `docs/architecture.md` under the "Data Contract" section.
-2.  **Replace Lookups:** Place your `entities.csv` and `relationships.csv` files in the app's lookup directory (`$SPLUNK_HOME/etc/apps/knowledge-mapper/lookups/`) and restart Splunk.
+**Do not overwrite the files in the app's `lookups/` folder.** Every upgrade replaces that folder with the sample files, so your data would silently disappear.
 
-The app should now be using your custom data.
+Instead, upload your own files under new names and point the app at them:
+
+1.  **Prepare your data** in the format below.
+2.  **Upload the files:** **Settings > Lookups > Lookup table files > New Lookup Table File**. Choose the destination app **knowledge-mapper** and new file names, for example `my_entities.csv` and `my_relationships.csv`.
+3.  **Point the app at them:** **Settings > Lookups > Lookup definitions**, app **knowledge-mapper**. Edit `entities_lookup` and `relationships_lookup` and set each one's file to your new file.
+
+Uploaded files and edited definitions are kept in the app's `local/` settings and its `lookups/` folder under your own names, so upgrades leave them alone. To build the graph from live searches instead of files, see [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+
+**Data format**
+
+| File | Columns |
+|---|---|
+| entities | `id`, `label`, `type`, `details` (a JSON object as text, or empty) |
+| relationships | `id`, `source`, `target` (both entity `id`s), `label`, `isAnomaly` (`true` or empty), `details` (JSON as text, or empty) |
+
+Entity ids are case-sensitive.
 
 ## Usage Guide
 

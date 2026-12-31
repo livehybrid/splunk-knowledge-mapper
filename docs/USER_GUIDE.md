@@ -1,70 +1,45 @@
 # Knowledge Mapper User Guide
 
-This guide explains how to configure the Knowledge Mapper application to use your own data sources.
+This guide explains how to show your own data in Knowledge Mapper. Only admins can change the app's lookups, lookup definitions and macros; every user can read them.
 
-## How It Works: The `get_knowledge_graph` Macro
+## How the app gets its data
 
-The heart of this application is a Splunk macro named `get_knowledge_graph`. This macro is responsible for fetching and formatting all the data that is displayed in the UI.
+The pages call two search macros, both defined in the app:
 
-By default, it uses the sample data included with the app:
-`| inputlookup relationships.csv | ...`
+| Macro | What it returns |
+|---|---|
+| `get_unique_entities` | one row per entity: `entityId`, `name`, `entityType`, `description` |
+| `get_relationships_for_nodes(node_filter)` | the relationships touching the given entities, built on `knowledge_graph_join` |
 
-To make the app work with your own data, you simply need to edit the definition of this macro.
+`knowledge_graph_join` returns one row per relationship: `id`, `source`, `target`, `label`, `isAnomaly` (`"true"` or `"false"`), `details`, plus `source_name`, `source_type`, `source_description`, `target_name`, `target_type` and `target_description` for its two ends.
 
-## Step-by-Step: Connecting to Your Data
+By default both read the lookup definitions `entities_lookup` and `relationships_lookup`, which point at the sample files `entities.csv` and `relationships.csv`.
 
-1.  **Navigate to Macro Settings:**
-    *   In Splunk, go to **Settings > Advanced search > Search macros**.
+## Option 1: your own lookup files (simplest)
 
-2.  **Select the App Context:**
-    *   Set the "App" context filter to **knowledge-mapper**.
+Follow "Customizing Data" in the [README](../README.md): upload your files under new names, then repoint `entities_lookup` and `relationships_lookup`. Do not overwrite the sample files in the app's `lookups/` folder, because every upgrade puts the samples back.
 
-3.  **Open the Macro for Editing:**
-    *   Find the macro named `get_knowledge_graph` and click **Edit**.
+## Option 2: live searches
 
-4.  **Update the Macro Definition:**
-    *   In the "Definition" text box, replace the existing search with your own SPL query.
-    *   Your search must transform your data into the required format (see below).
+Edit the macros in **Settings > Advanced search > Search macros**, with the app filter set to **knowledge-mapper**.
 
-5.  **Save the Macro:**
-    *   Click **Save**. The application will now use your data.
+1.  **`get_unique_entities`:** replace its definition with a search that returns `entityId`, `name`, `entityType` and `description`.
+2.  **`knowledge_graph_join`:** replace its definition with a search that returns the relationship fields listed above. Leave `get_relationships_for_nodes` as it is: it filters what `knowledge_graph_join` returns.
 
-## Required Data Format
+Edits made in Splunk Web are saved in the app's `local/macros.conf`, so upgrades keep them.
 
-Your search **must** output a table where each row represents a single **relationship (edge)** and includes the full details for both its **source entity (node)** and **target entity (node)**.
+`get_relationships_for_nodes` filters with `where`, so ids are matched case-sensitively, as the lookups and the pages treat them.
 
-The following fields are required:
+### Example: relationships from the Authentication data model
 
-| Field Name         | Type   | Description                                           | Example                                  |
-| ------------------ | ------ | ----------------------------------------------------- | ---------------------------------------- |
-| `id`               | string | A unique ID for the relationship.                     | `rel_123`                                |
-| `source`           | string | The unique ID of the source entity.                   | `userX`                                  |
-| `target`           | string | The unique ID of the target entity.                   | `hostZ`                                  |
-| `label`            | string | The display label for the relationship.               | `logged_onto`                            |
-| `isAnomaly`        | bool   | `true` or `false`. Set to true to highlight the edge. | `true`                                   |
-| `details`          | string | A JSON string of key-value pairs for the relationship.  | `{"port": 443, "protocol": "TCP"}`       |
-| `source_label`     | string | The display label for the source entity.              | `User X (userX@example.com)`             |
-| `source_type`      | string | The entity type (`user`, `host`, `ip`).               | `user`                                   |
-| `source_details`   | string | A JSON string of key-value pairs for the source entity. | `{"department": "Sales"}`                |
-| `target_label`     | string | The display label for the target entity.              | `Host Z (srv-web-01)`                    |
-| `target_type`      | string | The entity type (`user`, `host`, `ip`).               | `host`                                   |
-| `target_details`   | string | A JSON string of key-value pairs for the target entity. | `{"os": "Linux"}`                        |
-
-### Example SPL Query (using Authentication data model)
-
-Here is an example of how you might query the CIM `Authentication` data model and format the results. You can use this as a template.
-
-```spl
-| tstats `summariesonly` values(Authentication.src) as src, values(Authentication.user) as user, values(Authentication.action) as action from datamodel=Authentication by Authentication.dest
+```
+| tstats `summariesonly` count from datamodel=Authentication by Authentication.user Authentication.dest Authentication.action
 | rename Authentication.* as *
-| where isnotnull(user) AND isnotnull(dest)
-| mvexpand user
-| mvexpand dest
-| eval source = user, target = dest, label = action
-| eval id = source."-".target."-".label
-| eval source_type="user", target_type="host"
-| eval source_label = source, target_label = target
-| eval details = "{}", source_details = "{}", target_details = "{}"
-| eval isAnomaly = if(action="failure", "true", "false")
-| table id, source, target, label, isAnomaly, details, source_type, source_label, source_details, target_type, target_label, target_details
-``` 
+| eval source=user, target=dest, label=action, id=source."-".target."-".label
+| eval isAnomaly=if(action="failure", "true", "false"), details="{}"
+| eval source_name=source, source_type="user", source_description="{}"
+| eval target_name=target, target_type="host", target_description="{}"
+| table id, source, target, label, isAnomaly, details, source_name, source_type, source_description, target_name, target_type, target_description
+```
+
+A matching `get_unique_entities` would list every `user` and `dest` once, with `entityType` set to `user` or `host`.
