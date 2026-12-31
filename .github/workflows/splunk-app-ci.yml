@@ -243,6 +243,71 @@ jobs:
         with:
           working-directory: docker/e2e
 
+  upgrade-from-release:
+    # L7: the latest GitHub release installed and customised through Splunk's own pages,
+    # then this build's tarball installed over it with Splunk's app installer.
+    name: upgrade-from-release (${{ matrix.splunk }})
+    needs: [package, splunk-versions]
+    if: github.actor != 'dependabot[bot]' && needs.splunk-versions.outputs.full == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        splunk: ${{ fromJSON(needs.splunk-versions.outputs.matrix) }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+      - name: Free runner disk
+        uses: livehybrid/deploy-splunk-app-action/splunk-docker/free-disk@v1
+      - name: Download package
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install pytest
+        run: python -m pip install "pytest>=8,<10"
+      - name: Release-skip rule (no Splunk)
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: pytest tests/upgrade/test_release_skip.py -v -p no:cacheprovider
+      - name: Start Splunk without the app (wait for health)
+        uses: livehybrid/deploy-splunk-app-action/splunk-docker/start@v1
+        with:
+          version: ${{ matrix.splunk }}
+          working-directory: docker/upgrade
+          kvstore: ignore
+          wait-timeout: "420"
+      - name: Upgrade from the latest release
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          SPLUNK_MGMT_URL: https://127.0.0.1:8089
+          SPLUNK_USER: admin
+          SPLUNK_PASSWORD: Changeme1!
+          SPLUNK_CONTAINER: knowledge_mapper_upgrade_splunk
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          tarballs=(dist/knowledge-mapper-*.tar.gz)
+          [ "${#tarballs[@]}" -eq 1 ] && [ -f "${tarballs[0]}" ] || { echo "::error::expected one tarball in dist/"; exit 1; }
+          NEW_TARBALL="${tarballs[0]}" pytest tests/upgrade/upgrade_from_release.py -v -ra -s -p no:cacheprovider
+      - name: Splunk logs on failure
+        if: failure()
+        uses: livehybrid/deploy-splunk-app-action/splunk-docker/logs@v1
+        with:
+          working-directory: docker/upgrade
+          container: knowledge_mapper_upgrade_splunk
+          tail: "200"
+      - name: Tear down
+        if: always()
+        uses: livehybrid/deploy-splunk-app-action/splunk-docker/teardown@v1
+        with:
+          working-directory: docker/upgrade
+
   appinspect:
     name: quality-appinspect
     needs: [package, splunk-versions]
@@ -271,5 +336,6 @@ jobs:
     needs:
       - appinspect
       - e2e-playwright
+      - upgrade-from-release
       - lookups-check
     uses: livehybrid/deploy-splunk-app-action/.github/workflows/publish.yml@v1 

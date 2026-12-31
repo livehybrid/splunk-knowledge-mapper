@@ -1,0 +1,19 @@
+# Splunk for the upgrade-from-release test. No app is mounted: the test installs the
+# latest release and then this build with Splunk's own app installer, as an admin would.
+services:
+  splunk:
+    image: splunk/splunk:${SPLUNK_IMAGE_TAG:-10.4}
+    container_name: knowledge_mapper_upgrade_splunk
+    environment:
+      SPLUNK_START_ARGS: --accept-license
+      SPLUNK_GENERAL_TERMS: --accept-sgt-current-at-splunk-com
+      SPLUNK_PASSWORD: Changeme1!
+    ports:
+      - "8000:8000"
+      - "8089:8089"
+    healthcheck:
+      test: ["CMD", "curl", "-sSf", "http://localhost:8000/en-US/account/login"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
