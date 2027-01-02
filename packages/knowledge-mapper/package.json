@@ -26,7 +26,7 @@
     "@splunk/react-ui": "^4.20.0",
     "@splunk/search-job": "^3.1.0",
     "@splunk/splunk-utils": "^2.1.1",
-    "@splunk/stylelint-config": "^4.0.0",
+    "@splunk/stylelint-config": "^5.0.0",
     "@splunk/themes": "^1.1.0",
     "@splunk/webpack-configs": "^5.0.0",
     "@svgr/webpack": "^8.1.0",
@@ -41,7 +41,7 @@
     "@xyflow/react": "^12.0.1",
     "babel-eslint": "^10.1.0",
     "babel-loader": "^8.2.2",
-    "copy-webpack-plugin": "^9.0.0",
+    "copy-webpack-plugin": "^14.0.0",
     "css-loader": "^5.2.6",
     "eslint": "^8.57.0",
     "eslint-config-airbnb": "^18.2.1",
@@ -69,6 +69,6 @@
     "webpack-merge": "^5.9.0"
   },
   "engines": {
-    "node": ">=14"
+    "node": ">=20.9"
   }
 }

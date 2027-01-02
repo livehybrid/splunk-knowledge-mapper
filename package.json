@@ -15,12 +15,15 @@
   "devDependencies": {
     "license-checker": "^25.0.1",
     "prettier": "^2.0.5",
-    "concurrently": "^9.2.0"
+    "concurrently": "^9.2.4"
   },
   "workspaces": [
     "packages/*"
   ],
   "engines": {
-    "node": ">=14"
+    "node": ">=20.9"
+  },
+  "resolutions": {
+    "websocket-driver": "^0.8.3"
   }
 }
